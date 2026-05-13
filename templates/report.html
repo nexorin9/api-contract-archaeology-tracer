@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }}</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 10px; margin-bottom: 20px; }
+        .header h1 { font-size: 28px; margin-bottom: 10px; }
+        .header p { opacity: 0.9; }
+        .nav { display: flex; gap: 10px; margin-bottom: 20px; }
+        .nav a { padding: 8px 16px; background: white; border-radius: 5px; text-decoration: none; color: #667eea; font-weight: 500; }
+        .nav a:hover { background: #667eea; color: white; }
+        .card { background: white; border-radius: 10px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .stat { background: white; padding: 20px; border-radius: 10px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .stat-value { font-size: 32px; font-weight: bold; color: #667eea; }
+        .stat-label { color: #666; margin-top: 5px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #f8f9fa; font-weight: 600; }
+        tr:hover { background: #f8f9fa; }
+        .hash { font-family: monospace; color: #667eea; }
+        .version-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+        .tag-add { background: #d4edda; color: #155724; }
+        .tag-remove { background: #f8d7da; color: #721c24; }
+        .tag-modify { background: #fff3cd; color: #856404; }
+        #timeline-chart { width: 100%; height: 400px; }
+        .field-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+        .field-badge { padding: 4px 10px; background: #e9ecef; border-radius: 4px; font-size: 12px; color: #495057; }
+        .field-badge.required { background: #d4edda; color: #155724; }
+        .field-badge.optional { background: #fff3cd; color: #856404; }
+        .field-type { font-size: 11px; color: #868e96; margin-left: 4px; }
+        .diff-summary { display: flex; gap: 20px; margin: 10px 0; }
+        .diff-count { font-weight: 600; }
+        .diff-count.added { color: #28a745; }
+        .diff-count.removed { color: #dc3545; }
+        .diff-count.modified { color: #ffc107; }
+        .diff-section { margin-top: 20px; }
+        .diff-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .diff-version-select { display: flex; gap: 10px; align-items: center; }
+        .diff-version-select select { padding: 6px 12px; border-radius: 4px; border: 1px solid #ddd; font-size: 14px; }
+        .diff-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .diff-table th { background: #f8f9fa; padding: 10px; text-align: left; border-bottom: 2px solid #dee2e6; font-weight: 600; }
+        .diff-table td { padding: 10px; border-bottom: 1px solid #eee; }
+        .diff-table tr:hover { background: #f8f9fa; }
+        .diff-table tr.added { background: rgba(40, 167, 69, 0.08); }
+        .diff-table tr.removed { background: rgba(220, 53, 69, 0.08); }
+        .diff-table tr.modified { background: rgba(255, 193, 7, 0.08); }
+        .diff-badge { display: inline-block; width: 24px; height: 24px; text-align: center; line-height: 24px; border-radius: 4px; font-weight: bold; font-size: 14px; }
+        .diff-badge.added { background: #28a745; color: white; }
+        .diff-badge.removed { background: #dc3545; color: white; }
+        .diff-badge.modified { background: #ffc107; color: #333; }
+        .diff-field-path { font-family: monospace; font-weight: 500; }
+        .diff-type-change { font-size: 12px; color: #666; margin-left: 8px; }
+        .diff-old-type { color: #dc3545; text-decoration: line-through; }
+        .diff-new-type { color: #28a745; }
+        .diff-stats { display: flex; gap: 20px; margin: 15px 0; padding: 10px; background: #f8f9fa; border-radius: 6px; }
+        .diff-stat { text-align: center; }
+        .diff-stat-value { font-size: 24px; font-weight: bold; }
+        .diff-stat-value.added { color: #28a745; }
+        .diff-stat-value.removed { color: #dc3545; }
+        .diff-stat-value.modified { color: #ffc107; }
+        .diff-stat-label { font-size: 12px; color: #666; }
+        .nested-fields { margin-left: 20px; border-left: 2px solid #dee2e6; padding-left: 10px; margin-top: 5px; }
+        .nested-toggle { cursor: pointer; color: #667eea; font-size: 12px; margin-right: 5px; }
+        .nested-toggle:hover { text-decoration: underline; }
+        .export-btn { padding: 8px 16px; background: #667eea; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
+        .export-btn:hover { background: #764ba2; }
+        #field-diff-section { display: none; }
+
+        /* Print-friendly styles */
+        @media print {
+            body { background: white; padding: 0; }
+            .container { max-width: 100%; }
+            .card { box-shadow: none; border: 1px solid #dee2e6; break-inside: avoid; }
+            .nav { display: none; }
+            .header { background: #667eea !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .stats { grid-template-columns: repeat(2, 1fr); }
+            .header h1 { font-size: 22px; }
+            table { font-size: 14px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>{{ title }}</h1>
+            <p>Generated at: {{ generated_at }}</p>
+        </div>
+
+        <nav class="nav">
+            <a href="#overview">概览</a>
+            <a href="#timeline">时间轴</a>
+            <a href="#versions">版本列表</a>
+            <a href="#changes">变更记录</a>
+            <a href="#field-diff-section">字段对比</a>
+        </nav>
+
+        <div id="overview" class="stats">
+            <div class="stat">
+                <div class="stat-value">{{ versions|length }}</div>
+                <div class="stat-label">Contract Versions</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value">{{ edges|length }}</div>
+                <div class="stat-label">Version Edges</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value">{{ versions|sum(attribute='sample_count') }}</div>
+                <div class="stat-label">Total Samples</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value">{{ versions|sum(attribute='field_count') }}</div>
+                <div class="stat-label">Total Fields</div>
+            </div>
+        </div>
+
+        <div id="timeline" class="card">
+            <h2 style="margin-bottom: 15px;">Version Timeline</h2>
+            <div id="timeline-chart" style="width: 100%; height: 500px;"></div>
+        </div>
+
+        <div id="versions" class="card">
+            <h2 style="margin-bottom: 15px;">Version List</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Hash</th>
+                        <th>Fields</th>
+                        <th>Samples</th>
+                        <th>Start Date</th>
+                        <th>End Date</th>
+                        <th>Confidence</th>
+                        <th>Fields Detail</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for v in versions|sort(attribute='timestamp_start') %}
+                    <tr>
+                        <td class="hash">{{ v.hash[:12] }}</td>
+                        <td>{{ v.field_count }}</td>
+                        <td>{{ v.sample_count }}</td>
+                        <td>{{ v.timestamp_start[:10] }}</td>
+                        <td>{{ v.timestamp_end[:10] }}</td>
+                        <td>{{ "%.2f"|format(v.confidence) }}</td>
+                        <td>
+                            <div class="field-list">
+                            {% for f in v.fields %}
+                                <span class="field-badge {% if f.optional %}optional{% else %}required{% endif %}">
+                                    {{ f.path }}{% if f.type %}<span class="field-type">({{ f.type }})</span>{% endif %}
+                                </span>
+                            {% endfor %}
+                            </div>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div id="changes" class="card">
+            <h2 style="margin-bottom: 15px;">Version Changes</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>From</th>
+                        <th>To</th>
+                        <th>Transition</th>
+                        <th>Changed Fields</th>
+                        <th>Timestamp</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for edge in edges %}
+                    <tr>
+                        <td class="hash">{{ edge.source_hash[:8] }}</td>
+                        <td class="hash">{{ edge.target_hash[:8] }}</td>
+                        <td><span class="version-tag tag-{{ edge.transition_type }}">{{ edge.transition_type }}</span></td>
+                        <td>{{ edge.changed_fields|join(', ') }}</td>
+                        <td>{{ edge.timestamp[:19] }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+
+            {% if edges %}
+            <div class="diff-summary">
+                {% set added_count = edges|selectattr('transition_type', 'equalto', 'add')|list|length %}
+                {% set removed_count = edges|selectattr('transition_type', 'equalto', 'remove')|list|length %}
+                {% set modified_count = edges|selectattr('transition_type', 'equalto', 'modify')|list|length %}
+                <span class="diff-count added">+ {{ added_count }} Added</span>
+                <span class="diff-count removed">- {{ removed_count }} Removed</span>
+                <span class="diff-count modified">~ {{ modified_count }} Modified</span>
+            </div>
+            {% endif %}
+        </div>
+
+        <div id="field-diff-section" class="card">
+            <div class="diff-header">
+                <h2 style="margin-bottom: 0;">Field Diff Visualization</h2>
+                <div class="diff-version-select">
+                    <select id="diff-version-a">
+                        <option value="">Select Version A</option>
+                        {% for v in versions %}
+                        <option value="{{ v.hash }}">{{ v.hash[:12] }}</option>
+                        {% endfor %}
+                    </select>
+                    <span>vs</span>
+                    <select id="diff-version-b">
+                        <option value="">Select Version B</option>
+                        {% for v in versions %}
+                        <option value="{{ v.hash }}">{{ v.hash[:12] }}</option>
+                        {% endfor %}
+                    </select>
+                    <button class="export-btn" onclick="exportDiffCSV()">Export CSV</button>
+                </div>
+            </div>
+
+            <div class="diff-stats" id="diff-stats" style="display: none;">
+                <div class="diff-stat">
+                    <div class="diff-stat-value added" id="diff-added-count">0</div>
+                    <div class="diff-stat-label">Added</div>
+                </div>
+                <div class="diff-stat">
+                    <div class="diff-stat-value removed" id="diff-removed-count">0</div>
+                    <div class="diff-stat-label">Removed</div>
+                </div>
+                <div class="diff-stat">
+                    <div class="diff-stat-value modified" id="diff-modified-count">0</div>
+                    <div class="diff-stat-label">Modified</div>
+                </div>
+            </div>
+
+            <div id="diff-result">
+                <p style="color: #666; text-align: center; padding: 40px;">Please select two versions to compare their field differences.</p>
+            </div>
+        </div>
+
+        {% if versions %}
+        <div class="card">
+            <h2 style="margin-bottom: 15px;">Field Evolution</h2>
+            <p style="color: #666; margin-bottom: 10px;">Track how fields evolved across versions:</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Field Path</th>
+                        <th>First Appeared</th>
+                        <th>Latest Type</th>
+                        <th>Version Count</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% set field_versions = {} %}
+                {% for v in versions|sort(attribute='timestamp_start') %}
+                    {% for f in v.fields %}
+                        {% if f.path not in field_versions %}
+                            {% set _ = field_versions.update({f.path: {'first': v.timestamp_start[:10], 'latest_type': f.type, 'count': 1}}) %}
+                        {% else %}
+                            {% set _ = field_versions[f.path].update({'latest_type': f.type, 'count': field_versions[f.path].count + 1}) %}
+                        {% endif %}
+                    {% endfor %}
+                {% endfor %}
+                {% for path, info in field_versions.items() %}
+                    <tr>
+                        <td><strong>{{ path }}</strong></td>
+                        <td>{{ info.first }}</td>
+                        <td>{{ info.latest_type }}</td>
+                        <td>{{ info.count }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+
+    <script>
+        // Initialize ECharts timeline with timeline component
+        var chart = echarts.init(document.getElementById('timeline-chart'));
+
+        var versionsData = {{ versions|tojson }};
+        var sortedVersions = versionsData.slice().sort(function(a, b) {
+            return a.timestamp_start.localeCompare(b.timestamp_start);
+        });
+
+        // Group versions by time window (day/week/month)
+        var timelineData = [];
+        var currentDate = '';
+        sortedVersions.forEach(function(v, index) {
+            var dateStr = v.timestamp_start.slice(0, 10);
+            if (dateStr !== currentDate) {
+                currentDate = dateStr;
+                timelineData.push({
+                    date: dateStr,
+                    versions: []
+                });
+            }
+            timelineData[timelineData.length - 1].versions.push({
+                hash: v.hash.slice(0, 8),
+                fullHash: v.hash,
+                fieldCount: v.field_count || 0,
+                sampleCount: v.sample_count || 0,
+                confidence: v.confidence || 0,
+                fields: v.fields || [],
+                index: index
+            });
+        });
+
+        // Build timeline option with dataZoom
+        var option = {
+            baseOption: {
+                timeline: {
+                    axisType: 'category',
+                    autoPlay: false,
+                    playInterval: 3000,
+                    label: {
+                        formatter: function(s) {
+                            return s.slice(5); // Show MM-DD
+                        },
+                        fontSize: 10
+                    },
+                    controlStyle: {
+                        itemSize: 14,
+                        itemGap: 10
+                    },
+                    checkpointStyle: {
+                        color: '#667eea',
+                        borderWidth: 2
+                    },
+                    progress: {
+                        itemStyle: {
+                            color: '#667eea'
+                        },
+                        lineStyle: {
+                            color: '#764ba2'
+                        }
+                    },
+                    lineStyle: {
+                        color: '#dee2e6',
+                        width: 2
+                    },
+                    itemStyle: {
+                        borderWidth: 2
+                    },
+                    emphasis: {
+                        itemStyle: {
+                            color: '#764ba2'
+                        }
+                    },
+                    data: timelineData.map(function(d) { return d.date; })
+                },
+                title: {
+                    text: 'API Contract Version Timeline',
+                    subtext: 'Click timeline to navigate through versions',
+                    left: 'center',
+                    textStyle: {
+                        fontSize: 16,
+                        fontWeight: 'normal'
+                    },
+                    subtextStyle: {
+                        fontSize: 11,
+                        color: '#666'
+                    }
+                },
+                tooltip: {
+                    trigger: 'item',
+                    formatter: function(params) {
+                        if (params.data && params.data.desc) {
+                            return '<strong>' + params.data.fullHash + '</strong><br/>' +
+                                   'Fields: ' + params.data.fieldCount + '<br/>' +
+                                   'Samples: ' + params.data.sampleCount + '<br/>' +
+                                   'Confidence: ' + params.data.confidence.toFixed(2);
+                        }
+                        return params.name;
+                    }
+                },
+                legend: {
+                    data: ['Fields', 'Samples'],
+                    top: 60,
+                    selected: {
+                        'Fields': true,
+                        'Samples': true
+                    }
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '15%',
+                    top: 100,
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    name: 'Date',
+                    nameLocation: 'end',
+                    nameTextStyle: {
+                        fontSize: 10,
+                        color: '#999'
+                    },
+                    axisLabel: {
+                        fontSize: 10
+                    },
+                    data: timelineData.map(function(d) { return d.date; })
+                },
+                yAxis: [
+                    {
+                        type: 'value',
+                        name: 'Fields Count',
+                        position: 'left',
+                        min: 0,
+                        nameTextStyle: {
+                            fontSize: 10
+                        },
+                        axisLabel: {
+                            fontSize: 10
+                        }
+                    },
+                    {
+                        type: 'value',
+                        name: 'Samples',
+                        position: 'right',
+                        min: 0,
+                        nameTextStyle: {
+                            fontSize: 10
+                        },
+                        axisLabel: {
+                            fontSize: 10
+                        }
+                    }
+                ],
+                series: [
+                    {
+                        name: 'Fields',
+                        type: 'line',
+                        connectNulls: true,
+                        itemStyle: {
+                            color: '#667eea'
+                        },
+                        lineStyle: {
+                            width: 2
+                        },
+                        areaStyle: {
+                            color: 'rgba(102, 126, 234, 0.1)'
+                        },
+                        symbol: 'circle',
+                        symbolSize: 8,
+                        data: timelineData.map(function(d) {
+                            // Sum fields across all versions on this date
+                            var total = 0;
+                            d.versions.forEach(function(v) { total += v.fieldCount; });
+                            return total;
+                        })
+                    },
+                    {
+                        name: 'Samples',
+                        type: 'line',
+                        yAxisIndex: 1,
+                        connectNulls: true,
+                        itemStyle: {
+                            color: '#764ba2'
+                        },
+                        lineStyle: {
+                            width: 2,
+                            type: 'dashed'
+                        },
+                        symbol: 'diamond',
+                        symbolSize: 8,
+                        data: timelineData.map(function(d) {
+                            var total = 0;
+                            d.versions.forEach(function(v) { total += v.sampleCount; });
+                            return total;
+                        })
+                    }
+                ],
+                dataZoom: [
+                    {
+                        type: 'inside',
+                        start: 0,
+                        end: 100,
+                        zoomLock: false
+                    },
+                    {
+                        type: 'slider',
+                        start: 0,
+                        end: 100,
+                        height: 20,
+                        bottom: 50,
+                        borderColor: '#dee2e6',
+                        fillerColor: 'rgba(102, 126, 234, 0.2)',
+                        handleStyle: {
+                            color: '#667eea'
+                        },
+                        textStyle: {
+                            fontSize: 10
+                        }
+                    }
+                ]
+            },
+            options: timelineData.map(function(dateGroup) {
+                return {
+                    title: {
+                        subtext: dateGroup.date + ' - ' + dateGroup.versions.length + ' version(s)'
+                    },
+                    series: [
+                        { data: [dateGroup.versions.reduce(function(s, v) { return s + v.fieldCount; }, 0)] },
+                        { data: [dateGroup.versions.reduce(function(s, v) { return s + v.sampleCount; }, 0)] }
+                    ]
+                };
+            })
+        };
+
+        chart.setOption(option);
+
+        // Add click handler for timeline nodes
+        chart.on('timelinechange', function(params) {
+            var dateStr = timelineData[params.currentIndex].date;
+            var versionsOnDate = timelineData[params.currentIndex].versions;
+            console.log('Timeline changed to:', dateStr, versionsOnDate.length, 'versions');
+        });
+
+        // Version node click - show detail in console
+        chart.on('click', function(params) {
+            if (params.componentType === 'series') {
+                var dataIndex = params.dataIndex;
+                if (dataIndex >= 0 && dataIndex < timelineData.length) {
+                    var v = timelineData[dataIndex];
+                    console.log('Version detail:', v);
+                }
+            }
+        });
+
+        // Responsive resize
+        window.addEventListener('resize', function() {
+            chart.resize();
+        });
+
+        // Field diff visualization
+        var allVersions = {{ versions|tojson }};
+        var allEdges = {{ edges|tojson }};
+
+        function getVersionByHash(hash) {
+            return allVersions.find(function(v) { return v.hash === hash; });
+        }
+
+        function computeFieldDiff(versionA, versionB) {
+            var fieldsA = {};
+            var fieldsB = {};
+            var diff = { added: [], removed: [], modified: [] };
+
+            if (versionA) {
+                versionA.fields.forEach(function(f) {
+                    fieldsA[f.path] = f;
+                });
+            }
+            if (versionB) {
+                versionB.fields.forEach(function(f) {
+                    fieldsB[f.path] = f;
+                });
+            }
+
+            // Find added fields (in B but not in A)
+            Object.keys(fieldsB).forEach(function(path) {
+                if (!fieldsA[path]) {
+                    diff.added.push(fieldsB[path]);
+                } else if (fieldsA[path].type !== fieldsB[path].type) {
+                    diff.modified.push({ path: path, oldType: fieldsA[path].type, newType: fieldsB[path].type });
+                }
+            });
+
+            // Find removed fields (in A but not in B)
+            Object.keys(fieldsA).forEach(function(path) {
+                if (!fieldsB[path]) {
+                    diff.removed.push(fieldsA[path]);
+                }
+            });
+
+            return diff;
+        }
+
+        function renderDiffTable(diff) {
+            var html = '<table class="diff-table"><thead><tr><th style="width: 40px;"></th><th>Field Path</th><th>Type Change</th></tr></thead><tbody>';
+
+            diff.added.forEach(function(f) {
+                html += '<tr class="added"><td><span class="diff-badge added">+</span></td><td><span class="diff-field-path">' + f.path + '</span></td><td><span class="diff-type-change"><span class="diff-new-type">' + (f.type || 'null') + '</span></span></td></tr>';
+            });
+
+            diff.removed.forEach(function(f) {
+                html += '<tr class="removed"><td><span class="diff-badge removed">-</span></td><td><span class="diff-field-path">' + f.path + '</span></td><td><span class="diff-type-change"><span class="diff-old-type">' + (f.type || 'null') + '</span></span></td></tr>';
+            });
+
+            diff.modified.forEach(function(m) {
+                html += '<tr class="modified"><td><span class="diff-badge modified">~</span></td><td><span class="diff-field-path">' + m.path + '</span></td><td><span class="diff-type-change"><span class="diff-old-type">' + m.oldType + '</span> → <span class="diff-new-type">' + m.newType + '</span></span></td></tr>';
+            });
+
+            html += '</tbody></table>';
+            return html;
+        }
+
+        function showFieldDiff(hashA, hashB) {
+            var versionA = getVersionByHash(hashA);
+            var versionB = getVersionByHash(hashB);
+
+            if (!versionA || !versionB) {
+                document.getElementById('diff-result').innerHTML = '<p style="color: #666; text-align: center; padding: 40px;">Please select two versions to compare their field differences.</p>';
+                document.getElementById('diff-stats').style.display = 'none';
+                return;
+            }
+
+            var diff = computeFieldDiff(versionA, versionB);
+
+            document.getElementById('diff-stats').style.display = 'flex';
+            document.getElementById('diff-added-count').textContent = diff.added.length;
+            document.getElementById('diff-removed-count').textContent = diff.removed.length;
+            document.getElementById('diff-modified-count').textContent = diff.modified.length;
+
+            if (diff.added.length === 0 && diff.removed.length === 0 && diff.modified.length === 0) {
+                document.getElementById('diff-result').innerHTML = '<p style="color: #28a745; text-align: center; padding: 40px;">The two versions are identical!</p>';
+            } else {
+                document.getElementById('diff-result').innerHTML = renderDiffTable(diff);
+            }
+        }
+
+        function exportDiffCSV() {
+            var hashA = document.getElementById('diff-version-a').value;
+            var hashB = document.getElementById('diff-version-b').value;
+
+            if (!hashA || !hashB) {
+                alert('Please select two versions to export.');
+                return;
+            }
+
+            var versionA = getVersionByHash(hashA);
+            var versionB = getVersionByHash(hashB);
+            var diff = computeFieldDiff(versionA, versionB);
+
+            var csv = 'Change,Field Path,Old Type,New Type\n';
+
+            diff.added.forEach(function(f) {
+                csv += 'Added,' + f.path + ',,' + (f.type || 'null') + '\n';
+            });
+
+            diff.removed.forEach(function(f) {
+                csv += 'Removed,' + f.path + ',' + (f.type || 'null') + ',\n';
+            });
+
+            diff.modified.forEach(function(m) {
+                csv += 'Modified,' + m.path + ',' + m.oldType + ',' + m.newType + '\n';
+            });
+
+            var blob = new Blob([csv], { type: 'text/csv' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = 'field_diff_' + hashA.slice(0, 8) + '_vs_' + hashB.slice(0, 8) + '.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // Version select change handlers
+        document.getElementById('diff-version-a').addEventListener('change', function() {
+            var hashA = this.value;
+            var hashB = document.getElementById('diff-version-b').value;
+            if (hashA && hashB) {
+                showFieldDiff(hashA, hashB);
+                document.getElementById('field-diff-section').style.display = 'block';
+            }
+        });
+
+        document.getElementById('diff-version-b').addEventListener('change', function() {
+            var hashA = document.getElementById('diff-version-a').value;
+            var hashB = this.value;
+            if (hashA && hashB) {
+                showFieldDiff(hashA, hashB);
+                document.getElementById('field-diff-section').style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>

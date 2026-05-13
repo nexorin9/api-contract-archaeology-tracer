@@ -1,0 +1,174 @@
+# API Contract Archaeology Tracer - 配置文件
+
+# 日志格式配置
+log_format:
+  # Nginx 日志格式定义
+  nginx:
+    pattern: '^(?P<ip>\S+) \S+ \S+ \[(?P<timestamp>[^\]]+)\] "(?P<method>\S+) (?P<path>\S+) \S+" (?P<status>\d+) (?P<body_size>\S+) "(?P<referer>[^"]*)" "(?P<user_agent>[^"]*)"'
+    timestamp_format: "%d/%b/%Y:%H:%M:%S %z"
+
+  # Kong Gateway 日志格式定义
+  kong:
+    format: json
+    timestamp_field: "started_at"
+    request_id_field: "request_id"
+    route_field: "route"
+    service_field: "service"
+    consumer_field: "consumer"
+    latency_fields:
+      - "latency"
+      - "latency_human"
+      - "X-Kong-Upstream-Latency"
+      - "X-Kong-Proxy-Latency"
+
+# 版本检测配置
+version_detection:
+  # 主导版本判定阈值（出现频率 > 此值视为 major version）
+  major_version_threshold: 0.8
+
+  # 最小样本数（少于此数量不单独形成版本）
+  min_sample_count: 2
+
+  # 版本哈希算法
+  hash_algorithm: "sha256"
+
+  # 字段类型优先级（用于统一类型推断）
+  field_type_priority:
+    - "boolean"
+    - "number"
+    - "string"
+    - "array"
+    - "object"
+
+# 时间窗口配置
+timeline:
+  # 默认时间窗口（day/week/month）
+  default_window: "day"
+
+  # 窗口对齐方式
+  window_alignment: "start"
+
+  # 时区设置
+  timezone: "Asia/Shanghai"
+
+  # 自然时间窗口配置
+  windows:
+    hour:
+      label: "小时"
+      duration_seconds: 3600
+    day:
+      label: "天"
+      duration_seconds: 86400
+    week:
+      label: "周"
+      duration_seconds: 604800
+    month:
+      label: "月"
+      duration_seconds: 2592000
+
+# 字段类型推断配置
+field_inference:
+  # JSON 类型映射
+  type_mapping:
+    "null": "null"
+    "boolean": "boolean"
+    "integer": "number"
+    "number": "number"
+    "string": "string"
+    "array": "array"
+    "object": "object"
+
+  # 字段名推断启发式规则
+  name_inference:
+    # ID 类字段命名模式
+    id_patterns:
+      - "_id"
+      - "Id"
+      - "_uuid"
+      - "uid"
+    # 时间字段命名模式
+    time_patterns:
+      - "_at"
+      - "_time"
+      - "_date"
+      - "timestamp"
+    # 标志字段命名模式
+    flag_patterns:
+      - "is_"
+      - "has_"
+      - "can_"
+      - "enable"
+
+  # 嵌套字段路径分隔符
+  path_separator: "."
+
+  # 数组内对象处理（取第几个元素）
+  array_element_index: 0
+
+# 差异检测配置
+diff_detection:
+  # 变更原因推断规则
+  change_reasons:
+    optional_to_required:
+      label: "规范强化"
+      description: "字段从可选变为必填，表明接口规范加强"
+    new_field:
+      label: "接口扩展"
+      description: "新增字段，表明接口功能扩展"
+    type_narrowing:
+      label: "类型收窄"
+      description: "字段类型收窄（如 string -> number），表明数据校验加强"
+    type_widening:
+      label: "类型放宽"
+      description: "字段类型放宽（如 number -> string），表明兼容性增强"
+    field_renamed:
+      label: "字段重命名"
+      description: "旧字段删除+新字段新增，且类型相似，可能为重命名"
+
+  # 颜色编码
+  color_coding:
+    added: "green"
+    removed: "red"
+    modified: "yellow"
+
+# CLI 输出配置
+cli:
+  # 默认输出格式
+  default_format: "text"
+
+  # 支持的输出格式
+  supported_formats:
+    - "text"
+    - "json"
+    - "csv"
+
+  # Rich 彩色输出配置
+  rich:
+    enabled: true
+    max_width: 120
+    show_time: true
+    show_level: true
+
+  # 分页配置
+  pagination:
+    enabled: true
+    page_size: 50
+
+# HTML 报告配置
+report:
+  # 模板文件路径
+  template: "templates/report.html"
+
+  # ECharts CDN
+  echarts_cdn: "https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"
+
+  # 响应式断点
+  breakpoints:
+    mobile: 576
+    tablet: 768
+    desktop: 992
+
+  # 导出格式
+  export_formats:
+    - "csv"
+    - "json"
